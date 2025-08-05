@@ -13,7 +13,8 @@
                 "-y",
                 "@modelcontextprotocol/server-filesystem",
                 "${MCP_FILESYSTEM_DIR}"
-            ]
+            ],
+            "transport": "stdio"
         },
         "git": {
             "command": "uvx",
@@ -34,7 +35,8 @@
             ],
             "env": {
                 "GITHUB_PERSONAL_ACCESS_TOKEN": "${MCP_GITHUB_PAT}"
-            }
+            },
+            "transport": "stdio"
         },
         "supabase": {
             "command": "npx",
@@ -43,7 +45,8 @@
                 "@supabase/mcp-server-supabase@latest",
                 "--access-token",
                 "${MCP_SUPABASE_PAT}"
-            ]
+            ],
+            "transport": "stdio"
         }
     }
 }
