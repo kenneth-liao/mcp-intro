@@ -62,34 +62,70 @@ async def main():
 
     The MultiServerMCPClient allows connection to multiple MCP servers using a single client and config.
     """
-    async with MultiServerMCPClient(
+    # Initialize the MCP client (no context manager needed)
+    print("Initializing MultiServerMCPClient...")
+    client = MultiServerMCPClient(
         connections=mcp_config
-    ) as client:
-        # the get_tools() method returns a list of tools from all the connected servers
-        tools = client.get_tools()
-        graph = build_agent_graph(tools=tools)
+    )
+    print("✓ Client initialized")
 
-        # pass a config with a thread_id to use memory
-        graph_config = {
-            "configurable": {
-                "thread_id": "1"
-            }
+    # Connect to each MCP server manually
+    print("Connecting to MCP servers...")
+    servers = mcp_config.get("mcpServers", {})
+    connected_count = 0
+
+    for server_name, server_config in servers.items():
+        print(f"  Connecting to {server_name}...")
+        try:
+            transport = server_config.get("transport", "stdio")
+            if transport == "stdio":
+                command = server_config["command"]
+                args = server_config["args"]
+                env = server_config.get("env", {})
+
+                await client.connect_to_server_via_stdio(
+                    server_name,
+                    command=command,
+                    args=args,
+                    env=env
+                )
+                print(f"    ✓ Connected to {server_name}")
+                connected_count += 1
+            else:
+                print(f"    ⚠️  Skipping {server_name} - unsupported transport: {transport}")
+        except Exception as e:
+            print(f"    ❌ Failed to connect to {server_name}: {e}")
+
+    print(f"✓ Connected to {connected_count}/{len(servers)} servers")
+
+    # the get_tools() method returns a list of tools from all the connected servers
+    print("Getting tools from MCP servers...")
+    tools = client.get_tools()
+    print(f"✓ Retrieved {len(tools)} tools")
+
+    graph = build_agent_graph(tools=tools)
+
+    # pass a config with a thread_id to use memory
+    graph_config = {
+        "configurable": {
+            "thread_id": "1"
         }
+    }
 
-        while True:
-            user_input = input("\n\nUSER: ")
-            if user_input in ["quit", "exit"]:
-                break
+    while True:
+        user_input = input("\n\nUSER: ")
+        if user_input in ["quit", "exit"]:
+            break
 
-            print("\n ----  USER  ---- \n\n", user_input)
-            print("\n ----  ASSISTANT  ---- \n\n")
+        print("\n ----  USER  ---- \n\n", user_input)
+        print("\n ----  ASSISTANT  ---- \n\n")
 
-            async for response in stream_graph_response(
-                input = AgentState(messages=[HumanMessage(content=user_input)]),
-                graph = graph, 
-                config = graph_config
-                ):
-                print(response, end="", flush=True)
+        async for response in stream_graph_response(
+            input = AgentState(messages=[HumanMessage(content=user_input)]),
+            graph = graph,
+            config = graph_config
+            ):
+            print(response, end="", flush=True)
 
 if __name__ == "__main__":
     import asyncio
